@@ -489,6 +489,43 @@
     let wakeLock = null;
     let cookStartedAt = 0;
     let diarySubTab = 'made';
+    let sharedAudioCtx = null;
+
+    function unlockAudioContext() {
+      try {
+        if (!sharedAudioCtx) {
+          sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (sharedAudioCtx.state === 'suspended') {
+          sharedAudioCtx.resume();
+        }
+      } catch {}
+    }
+
+    function playTimerAlarm() {
+      try {
+        unlockAudioContext();
+        const ctx = sharedAudioCtx;
+        if (!ctx) return;
+        // 또렷한 주방 타이머 알람음 (띠리링- 띠리링- 2회 반복)
+        const pattern = [
+          [880, 0.0], [1174.66, 0.12], [1318.5, 0.24],
+          [880, 0.55], [1174.66, 0.67], [1318.5, 0.79],
+        ];
+        pattern.forEach(([freq, delay]) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.22, ctx.currentTime + delay);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + delay);
+          osc.stop(ctx.currentTime + delay + 0.24);
+        });
+      } catch {}
+    }
 
     // 사용자 설정 (localStorage 영속)
     let userPrefs = JSON.parse(localStorage.getItem('mom_prefs') || '{"tone":"casual","defaultServings":2,"disliked":["오이"]}');
@@ -866,6 +903,7 @@
 
     async function startCooking() {
       if (!selectedRecipe) return;
+      unlockAudioContext();
       stepIndex = 0;
       timers = [];
       cookStartedAt = Date.now();
@@ -982,7 +1020,19 @@
         if (timerInterval) clearInterval(timerInterval);
         timerInterval = setInterval(() => {
           let changed = false;
-          timers = timers.map(t => { changed = true; return { ...t, remaining: t.remaining - 1 }; }).filter(t => t.remaining > 0);
+          let finishedAny = false;
+          timers = timers
+            .map(t => {
+              changed = true;
+              const next = t.remaining - 1;
+              if (next <= 0) finishedAny = true;
+              return { ...t, remaining: next };
+            })
+            .filter(t => t.remaining > 0);
+          if (finishedAny) {
+            playTimerAlarm();
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+          }
           if (changed) renderTimers();
         }, 1000);
       } catch (err) {

@@ -129,6 +129,22 @@ export default defineAgent({
       dislikedIngredients,
     });
 
+    // 서버 측 타이머 & 대기 중 엄마 잔소리 스케줄러 (중복 방지 + 방 종료 시 자동 정리)
+    let activeTimerHandle: ReturnType<typeof setTimeout> | null = null;
+    let activeNagHandle: ReturnType<typeof setTimeout> | null = null;
+    let activeSession: voice.AgentSession | null = null;
+
+    const clearServerTimers = () => {
+      if (activeTimerHandle) {
+        clearTimeout(activeTimerHandle);
+        activeTimerHandle = null;
+      }
+      if (activeNagHandle) {
+        clearTimeout(activeNagHandle);
+        activeNagHandle = null;
+      }
+    };
+
     const momAgent = new voice.Agent({
       instructions,
       tools: {
@@ -156,7 +172,36 @@ export default defineAgent({
             label: z.string().describe('타이머 이름 (예: 김치 볶기)'),
           }),
           execute: async ({ seconds, label }) => {
+            clearServerTimers();
             await publishUiEvent(ctx, { type: 'set_timer', seconds, label });
+
+            // 1) 타이머가 45초 이상이면 중간에 엄마의 정겨운 주방 잔소리 1회 투척
+            if (seconds >= 45) {
+              const nagDelayMs = Math.min(55_000, Math.max(20_000, Math.floor((seconds * 1000) / 2)));
+              const nagTopics = [
+                '기다리는 동안 도마랑 싱크대 물기 행주로 미리 쓱 닦아놓으라는 잔소리',
+                '꺼내놓은 양념통이나 간장 뚜껑 꼭 닫아놓으라는 잔소리',
+                '요즘 바쁘다고 배달 음식만 시켜 먹지 말고 이렇게 집밥 좀 챙겨 먹으라는 다정한 잔소리',
+                '불 너무 세지 않게 잘 보고 있는지, 딴짓하다 냄비 태우면 안 된다는 잔소리',
+                '주방에서 서서 기다릴 때 핸드폰만 보지 말고 기지개 한 번 쭉 펴라는 잔소리',
+              ];
+              const topic = nagTopics[Math.floor(Math.random() * nagTopics.length)];
+              activeNagHandle = setTimeout(() => {
+                activeNagHandle = null;
+                activeSession?.generateReply({
+                  instructions: `지금 "${label}" 타이머 기다리는 중이야. ${topic}를 한국 엄마 특유의 정겹고 귀여운 말투로 딱 1~2문장만 툭 건네줘!`,
+                });
+              }, nagDelayMs);
+            }
+
+            // 2) 타이머 종료 시점에 엄마가 직접 목소리로 알림
+            activeTimerHandle = setTimeout(() => {
+              activeTimerHandle = null;
+              activeSession?.generateReply({
+                instructions: `"${label}" 타이머가 방금 다 끝났어! 반갑고 살짝 다급하게 "타이머 다 됐다! 얼른 불 상태 확인해 봐!"처럼 1~2문장으로 바로 알려줘.`,
+              });
+            }, seconds * 1000);
+
             return `${label} ${seconds}초 타이머를 시작했습니다.`;
           },
         }),
@@ -233,6 +278,8 @@ export default defineAgent({
       }),
     });
 
+    activeSession = session;
+
     await session.start({
       agent: momAgent,
       room: ctx.room,
@@ -243,12 +290,14 @@ export default defineAgent({
       instructions: `지금 ${recipe.title} 요리를 시작하려고 해. 다정하게 인사하고 1단계(${recipe.steps[0].title})부터 짧고 쉽게 알려줘.`,
     });
 
-    // 세션 종료 시 토큰 사용량 정산 로그 (추후 Supabase DB 차감 연동)
+    // 세션 종료 시 타이머 정리 & 완두콩 사용량 정산 로그
     ctx.addShutdownCallback(async () => {
+      clearServerTimers();
+      activeSession = null;
       const durationSec = Math.max(1, Math.round((Date.now() - sessionStartedAt) / 1000));
       const estimatedTokensUsed = Math.max(1, Math.ceil(durationSec / 60));
       console.log(
-        `[토큰 정산] user=${userId}, recipe=${recipe.id}, duration=${durationSec}s, tokensUsed=${estimatedTokensUsed}`
+        `[완두콩 정산] user=${userId}, recipe=${recipe.id}, duration=${durationSec}s, peasUsed=${estimatedTokensUsed}`
       );
     });
   },
