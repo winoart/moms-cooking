@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="엄마의 요리" />
+  <title>엄마의 요리 · AI 음성 코치</title>
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #FFFBF5;
+      --surface: #FFFFFF;
+      --warm: #F6EFE6;
+      --border: #EDE2D4;
+      --primary: #D95D39;
+      --apricot: #FDECE6;
+      --herb: #2EAD62;
+      --herb-soft: #EAF5ED;
+      --amber: #D9822B;
+      --sos: #C83E2B;
+      --text: #2B2118;
+      --muted: #6E5D4F;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    }
+    body.fullscreen-mode { padding-bottom: env(safe-area-inset-bottom); }
+    .screen { display: none; max-width: 520px; margin: 0 auto; padding: 16px 20px 28px; }
+    .screen.active { display: block; }
+
+    /* 공통 상단 */
+    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .badge { font-size: 13px; font-weight: 800; color: var(--primary); }
+    .pea-pill {
+      background: var(--herb-soft); color: #236E3B; border: 1px solid #C2E7CB;
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      cursor: pointer;
+    }
+    h1 { font-size: 27px; font-weight: 800; margin: 0 0 6px; letter-spacing: -0.5px; }
+    .subtitle { font-size: 14px; line-height: 1.5; color: var(--muted); margin: 0 0 14px; }
+
+    /* 검색바 */
+    .search-wrap { position: relative; margin-bottom: 14px; }
+    .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 15px; }
+    .search-input {
+      width: 100%; height: 44px; padding: 0 14px 0 40px; border-radius: 14px;
+      border: 1px solid var(--border); background: var(--surface);
+      font-size: 14px; color: var(--text); outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+
+    /* 자유 요리 배너 */
+    .fridge-banner {
+      background: linear-gradient(135deg, #2B2118 0%, #443224 100%);
+      color: #FFFBF5; border-radius: 20px; padding: 16px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 16px; cursor: pointer;
+    }
+    .fridge-banner:active { transform: scale(0.99); }
+    .fridge-title { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
+    .fridge-sub { font-size: 13px; color: #E2D5C8; }
+    .fridge-cta {
+      background: var(--primary); color: #fff; padding: 8px 12px;
+      border-radius: 12px; font-size: 12px; font-weight: 800; white-space: nowrap;
+    }
+
+    /* 15종 가로 카테고리 칩 */
+    .cat-scroll {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px;
+      scrollbar-width: none;
+    }
+    .cat-scroll::-webkit-scrollbar { display: none; }
+    .cat-chip {
+      flex-shrink: 0; border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); padding: 8px 13px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .cat-chip.active {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+    }
+
+    /* 레시피 카드 */
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px;
+      padding: 18px; margin-bottom: 14px; box-shadow: 0 6px 14px rgba(59, 38, 20, 0.04);
+      cursor: pointer; position: relative;
+    }
+    .card:active { transform: scale(0.99); }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .emoji { font-size: 36px; }
+    .pills { display: flex; gap: 6px; align-items: center; }
+    .pill { background: var(--apricot); color: #C84B28; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+    .pill-muted { background: var(--warm); color: var(--muted); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+    .heart-btn {
+      background: none; border: none; font-size: 20px; padding: 2px 4px; cursor: pointer;
+    }
+    .card-title { font-size: 20px; font-weight: 800; margin: 0 0 4px; }
+    .card-desc { font-size: 14px; color: var(--muted); margin: 0 0 12px; line-height: 1.45; }
+    .card-footer {
+      display: flex; justify-content: space-between; padding-top: 10px;
+      border-top: 1px solid #F5ECE2; font-size: 13px; font-weight: 700;
+    }
+
+    /* 인분 선택 & 재료 체크 */
+    .back-btn { background: none; border: none; font-size: 15px; font-weight: 700; color: var(--muted); padding: 6px 0; cursor: pointer; }
+    .seg-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      background: var(--warm); padding: 5px; border-radius: 14px; margin-bottom: 16px;
+    }
+    .seg-btn {
+      border: none; background: transparent; padding: 10px; border-radius: 10px;
+      font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer;
+    }
+    .seg-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .ing-item {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; margin-bottom: 10px;
+    }
+    .ing-item.missing { border-color: #E89B82; background: #FFF8F5; }
+    .ing-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .ing-name { font-size: 16px; font-weight: 700; }
+    .ing-amt { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .toggle-btn {
+      border: none; border-radius: 10px; padding: 8px 13px; font-size: 13px;
+      font-weight: 700; background: var(--warm); color: #5B4C3F; cursor: pointer;
+    }
+    .ing-item.missing .toggle-btn { background: var(--primary); color: #fff; }
+    .sub-box {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #F3DDD4;
+    }
+    .sub-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .sub-label { font-size: 12px; font-weight: 800; color: var(--primary); }
+    .buy-pill {
+      background: var(--surface); color: var(--primary); border: 1px solid #F0C4B4;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 800;
+      text-decoration: none;
+    }
+    .sub-tip { font-size: 13px; line-height: 1.5; color: var(--text); font-weight: 500; }
+    .cta-btn {
+      width: 100%; border: none; border-radius: 18px; padding: 17px;
+      background: var(--primary); color: #fff; font-size: 17px; font-weight: 800;
+      margin-top: 14px; cursor: pointer;
+    }
+
+    /* 실시간 코칭 화면 */
+    .progress-track { height: 5px; background: var(--border); border-radius: 99px; overflow: hidden; margin: 10px 0 18px; }
+    .progress-fill { height: 100%; background: var(--primary); width: 20%; transition: width 0.3s; }
+    .status-wrap { text-align: center; margin-bottom: 14px; }
+    .status-pill { display: inline-block; padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--warm); }
+    .status-pill.mom { background: var(--apricot); color: #B94220; }
+    .status-pill.user { background: var(--herb-soft); color: #1E6B3E; }
+    .timer-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .timer-chip {
+      background: var(--text); color: #F5E6D3; padding: 10px 14px; border-radius: 14px;
+      display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700;
+    }
+    .timer-val { color: #FFB870; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .sos-card {
+      background: #FFF0EC; border: 1.5px solid var(--sos); border-radius: 18px;
+      padding: 15px; margin-bottom: 14px; display: none;
+    }
+    .sos-card.show { display: block; }
+    .sos-title { font-size: 15px; font-weight: 800; color: var(--sos); margin-bottom: 6px; }
+    .sos-body { font-size: 15px; line-height: 1.5; font-weight: 600; }
+    .orb-wrap { text-align: center; padding: 12px 0 16px; }
+    .orb {
+      width: 106px; height: 106px; border-radius: 50%; margin: 0 auto 12px;
+      background: var(--warm); border: 3px solid #E5D3C0;
+      display: flex; align-items: center; justify-content: center; font-size: 44px;
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+    }
+    .orb.mom { background: var(--apricot); border-color: var(--primary); transform: scale(1.06); }
+    .orb.user { background: var(--herb-soft); border-color: var(--herb); transform: scale(1.08); }
+    .hint { font-size: 14px; line-height: 1.5; color: var(--muted); font-weight: 600; }
+    .transcript-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 16px; margin-bottom: 14px;
+    }
+    .bubble-user { background: var(--warm); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; display: none; }
+    .bubble-user.show { display: block; }
+    .bubble-mom { background: #FFF7F2; border-radius: 12px; padding: 12px 14px; }
+    .role { font-size: 12px; font-weight: 800; color: #8C7A6B; margin-bottom: 4px; }
+    .role.mom { color: var(--primary); }
+    .mom-text { font-size: 19px; line-height: 1.55; font-weight: 600; }
+    .step-box { background: var(--warm); border-radius: 16px; padding: 15px; }
+    .step-title { font-size: 16px; font-weight: 800; color: #4E3F33; }
+    .step-cue { font-size: 14px; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .err-box {
+      background: #FFECEB; color: #B42318; border-radius: 14px;
+      padding: 12px 14px; font-size: 14px; font-weight: 700; margin-bottom: 12px; display: none;
+    }
+    .err-box.show { display: block; }
+
+    /* 요리일기 & 마이 */
+    .achieve-card {
+      background: var(--herb-soft); border: 1px solid #C2E7CB; border-radius: 20px;
+      padding: 16px 18px; margin-bottom: 16px;
+    }
+    .achieve-title { font-size: 17px; font-weight: 800; color: #1D5A31; margin-bottom: 4px; }
+    .achieve-sub { font-size: 14px; font-weight: 700; color: #2E7D48; }
+    .diary-memo {
+      background: #FFF7F2; border-radius: 12px; padding: 10px 12px;
+      font-size: 14px; line-height: 1.5; color: var(--text); margin: 10px 0 12px;
+    }
+    .wallet-card {
+      background: var(--text); color: #FFFBF5; border-radius: 22px;
+      padding: 20px; margin-bottom: 16px;
+    }
+    .wallet-bal { font-size: 36px; font-weight: 800; margin: 10px 0 6px; font-variant-numeric: tabular-nums; }
+    .wallet-unit { font-size: 18px; color: #7CE29C; font-weight: 700; margin-left: 6px; }
+    .pack-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+    .pack-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 12px 10px; text-align: center; cursor: pointer;
+    }
+    .pack-card.hot { border: 1.5px solid var(--primary); background: #FFF8F5; }
+    .setting-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 18px; margin-bottom: 14px;
+    }
+    .setting-label { font-size: 14px; font-weight: 800; color: var(--muted); margin-bottom: 10px; }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tag-chip {
+      background: var(--warm); padding: 7px 12px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer;
+    }
+
+    /* 하단 3탭 바 */
+    .tab-bar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(255, 251, 245, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      max-width: 520px; margin: 0 auto; z-index: 50;
+    }
+    .tab-bar.hidden { display: none; }
+    .tab-btn {
+      background: none; border: none; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; cursor: pointer; color: #8C7A6B;
+      font-size: 11px; font-weight: 700;
+    }
+    .tab-btn.active { color: var(--primary); }
+    .tab-icon { font-size: 22px; line-height: 1.1; }
+  </style>
+</head>
+<body>
+  <!-- 탭 1: 홈 화면 -->
+  <section id="screen-home" class="screen active">
+    <div class="top-row">
+      <span class="badge">👩🏻‍🍳 엄마의 요리</span>
+      <button id="token-badge" class="pea-pill" onclick="switchTab('my')">🫛 30 완두콩</button>
+    </div>
+    <h1 id="home-greeting">오늘 뭐 해먹을까?</h1>
+    <p class="subtitle">요리만 고르고 폰을 내려놔. 말로 같이 만들어보자.</p>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input id="search-input" class="search-input" type="text" placeholder="5,000개 요리 검색! 예: 김치찌개, 파스타, 감바스" oninput="onSearchInput()" />
+    </div>
+
+    <div class="fridge-banner" onclick="startFreeFridge()">
+      <div>
+        <div class="fridge-title">🧊 냉장고 재료로 엄마한테 물어보기</div>
+        <div class="fridge-sub">있는 재료만 말하면 즉석에서 메뉴 짜줄게!</div>
+      </div>
+      <span class="fridge-cta">바로 통화</span>
+    </div>
+
+    <div id="cat-scroll" class="cat-scroll"></div>
+    <div id="recipe-list"></div>
+  </section>
+
+  <!-- 탭 2: 요리일기 -->
+  <section id="screen-diary" class="screen">
+    <div class="top-row">
+      <span class="badge">📖 요리일기</span>
+      <span id="diary-count-pill" class="pea-pill">이번 달 0끼</span>
+    </div>
+    <h1>엄마랑 만든 집밥</h1>
+
+    <div class="seg-bar" style="grid-template-columns: repeat(2, 1fr);">
+      <button id="diary-tab-made" class="seg-btn active" onclick="setDiarySubTab('made')">내가 만든 요리</button>
+      <button id="diary-tab-fav" class="seg-btn" onclick="setDiarySubTab('fav')">찜한 레시피 ❤️</button>
+    </div>
+
+    <div id="diary-achieve" class="achieve-card">
+      <div id="achieve-title" class="achieve-title">이번 달 엄마랑 첫 요리를 시작해 봐! 🍲</div>
+      <div id="achieve-sub" class="achieve-sub">한 끼 해먹을 때마다 배달비 약 2만 원씩 아낄 수 있어 👏</div>
+    </div>
+
+    <div id="diary-list"></div>
+  </section>
+
+  <!-- 탭 3: 마이 (완두콩 바구니 & 엄마 설정) -->
+  <section id="screen-my" class="screen">
+    <div class="top-row">
+      <span class="badge">👤 마이</span>
+    </div>
+    <h1 style="margin-bottom:16px;">내 완두콩 & 엄마 설정</h1>
+
+    <div class="wallet-card">
+      <div style="display:flex; justify-content:space-between; font-size:14px; font-weight:700; color:#E2D5C8;">
+        <span>🫛 내 완두콩 바구니</span>
+        <span>1끼 평균 4~6 완두콩</span>
+      </div>
+      <div class="wallet-bal"><span id="wallet-balance">30</span><span class="wallet-unit">완두콩</span></div>
+      <div style="font-size:13px; color:#C9B8A8; margin-bottom:14px;">배달비 한 번(4,000원) 아끼면 일주일 내내 엄마랑 요리해요</div>
+      <button class="cta-btn" style="margin-top:0; padding:14px;" onclick="alert('정식 iOS 출시 시 Apple 인앱결제로 완두콩을 바로 채울 수 있어요!')">🫛 완두콩 채우기</button>
+    </div>
+
+    <div class="pack-grid">
+      <div class="pack-card" onclick="alert('30 완두콩 팩 선택됨')">
+        <div style="font-size:15px; font-weight:800;">30 완두콩</div>
+        <div style="font-size:12px; color:#6E5D4F; margin-top:4px;">2,900원</div>
+      </div>
+      <div class="pack-card hot" onclick="alert('100 완두콩 인기 팩 선택됨')">
+        <div style="font-size:11px; font-weight:800; color:#D95D39;">인기 15%↓</div>
+        <div style="font-size:15px; font-weight:800;">100 완두콩</div>
+        <div style="font-size:12px; color:#6E5D4F; margin-top:2px;">6,900원</div>
+      </div>
+      <div class="pack-card" onclick="alert('무제한 완두콩 월간 패스 선택됨')">
+        <div style="font-size:15px; font-weight:800;">무제한 패스</div>
+        <div style="font-size:12px; color:#6E5D4F; margin-top:4px;">월 5,900원</div>
+      </div>
+    </div>
+
+    <div class="setting-card">
+      <div class="setting-label">💬 엄마가 나를 부르는 호칭</div>
+      <div class="seg-bar" style="margin-bottom:16px;">
+        <button id="call-none" class="seg-btn active" onclick="setCallName('')">호칭 없음</button>
+        <button id="call-son" class="seg-btn" onclick="setCallName('우리 아들')">우리 아들</button>
+        <button id="call-daughter" class="seg-btn" onclick="setCallName('우리 딸')">우리 딸</button>
+      </div>
+
+      <div class="setting-label">👩🏻‍🍳 엄마 말투</div>
+      <div class="seg-bar" style="grid-template-columns: repeat(2, 1fr); margin-bottom:16px;">
+        <button id="tone-casual" class="seg-btn active" onclick="setTone('casual')">다정한 반말</button>
+        <button id="tone-polite" class="seg-btn" onclick="setTone('polite')">부드러운 존댓말</button>
+      </div>
+
+      <div class="setting-label">🍚 평소 기본 인분</div>
+      <div class="seg-bar" style="margin-bottom:16px;">
+        <button id="def-serv-1" class="seg-btn" onclick="setDefaultServings(1)">1인분</button>
+        <button id="def-serv-2" class="seg-btn active" onclick="setDefaultServings(2)">2인분</button>
+        <button id="def-serv-3" class="seg-btn" onclick="setDefaultServings(3)">3인분</button>
+      </div>
+
+      <div class="setting-label">🚫 못 먹는 재료 / 알레르기 (누르면 삭제)</div>
+      <div id="disliked-tags" class="tag-row"></div>
+    </div>
+  </section>
+
+  <!-- 풀스크린 1: 재료 준비 체크 -->
+  <section id="screen-ingredients" class="screen">
+    <div class="top-row">
+      <button class="back-btn" onclick="switchTab('home')">← 다른 요리</button>
+      <span class="badge">재료 준비 체크</span>
+    </div>
+    <h1 id="ing-title" style="font-size:23px;"></h1>
+    <p class="subtitle">인분을 고르면 엄마가 딱 맞게 계산해 주고, <b>“없어요”</b> 누르면 대체재와 장보기를 알려줄게!</p>
+
+    <div class="seg-bar">
+      <button id="serv-1" class="seg-btn" onclick="setServings(1)">1인분</button>
+      <button id="serv-2" class="seg-btn active" onclick="setServings(2)">2인분</button>
+      <button id="serv-3" class="seg-btn" onclick="setServings(3)">3인분</button>
+    </div>
+
+    <div id="ing-list"></div>
+    <button class="cta-btn" onclick="startCooking()">📞 엄마랑 말로 요리 시작하기</button>
+  </section>
+
+  <!-- 풀스크린 2: 실시간 통화 코칭 -->
+  <section id="screen-cooking" class="screen">
+    <div class="top-row">
+      <button class="back-btn" style="color:#C84B28;" onclick="endCooking()">통화 종료</button>
+      <strong id="cook-title" style="font-size:16px;"></strong>
+      <span id="cook-progress" style="font-size:14px;font-weight:800;color:#D95D39;">1 / 5</span>
+    </div>
+    <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+
+    <div id="err-box" class="err-box"></div>
+    <div class="status-wrap"><span id="status-pill" class="status-pill">📞 엄마에게 전화 거는 중...</span></div>
+    <div id="timer-row" class="timer-row"></div>
+
+    <div id="sos-card" class="sos-card">
+      <div id="sos-title" class="sos-title"></div>
+      <div id="sos-body" class="sos-body"></div>
+    </div>
+
+    <div class="orb-wrap">
+      <div id="orb" class="orb">📞</div>
+      <div class="hint">버튼 누르지 말고 편하게 말 걸어줘!<br />“다 했어”, “타이머 시작해줘”, “어떡해 너무 짜!”</div>
+    </div>
+
+    <div class="transcript-box">
+      <div id="bubble-user" class="bubble-user">
+        <div class="role">나</div>
+        <div id="user-text" style="font-size:15px;"></div>
+      </div>
+      <div class="bubble-mom">
+        <div class="role mom">엄마 AI</div>
+        <div id="mom-text" class="mom-text">엄마 연결 중이야, 잠깐만 기다려줘~</div>
+      </div>
+    </div>
+
+    <div class="step-box">
+      <div id="step-title" class="step-title"></div>
+      <div id="step-cue" class="step-cue"></div>
+    </div>
+  </section>
+
+  <!-- 풀스크린 3: 요리 완성 & 여운 카드 -->
+  <section id="screen-complete" class="screen">
+    <div style="text-align:center; padding: 52px 8px 24px;">
+      <div style="font-size:64px; margin-bottom:14px;">🎉</div>
+      <h1 id="complete-title" style="font-size:26px; margin-bottom:10px;">오늘의 요리 완성!</h1>
+      <p id="complete-msg" class="subtitle" style="font-size:17px; color:#2B2118; font-weight:600; margin-bottom:24px;">
+        오늘 진짜 잘했어! 맛있게 먹고 다음에 또 같이 만들자~
+      </p>
+      <div class="card" style="cursor:default; text-align:left; margin-bottom:22px;">
+        <div style="font-size:13px; color:#236E3B; font-weight:800; margin-bottom:6px;">📖 요리일기에 자동 저장됨 · 🫛 완두콩 절약 완료</div>
+        <div id="complete-meta" style="font-size:15px; font-weight:700; color:#2B2118;"></div>
+      </div>
+      <button class="cta-btn" onclick="switchTab('diary')">📖 내 요리일기 보러가기</button>
+      <button class="back-btn" style="margin-top:14px;" onclick="switchTab('home')">홈으로 돌아가기</button>
+    </div>
+  </section>
+
+  <!-- 하단 3탭 네비게이션 -->
+  <nav id="tab-bar" class="tab-bar">
+    <button id="nav-home" class="tab-btn active" onclick="switchTab('home')">
+      <span class="tab-icon">🏠</span><span>홈</span>
+    </button>
+    <button id="nav-diary" class="tab-btn" onclick="switchTab('diary')">
+      <span class="tab-icon">📖</span><span>요리일기</span>
+    </button>
+    <button id="nav-my" class="tab-btn" onclick="switchTab('my')">
+      <span class="tab-icon">👤</span><span>마이</span>
+    </button>
+  </nav>
+
+  <div id="audio-container" style="display:none;"></div>
+
+  <script>
+    const USER_ID = 'wino-iphone';
+    const CATEGORIES = [
+      { key: '전체', label: '🍽️ 전체' },
+      { key: '국/찌개', label: '🍲 국/찌개' },
+      { key: '밑반찬', label: '🥬 밑반찬' },
+      { key: '볶음/조림', label: '🥘 볶음/조림' },
+      { key: '파스타/면', label: '🍝 파스타/면' },
+      { key: '피자/오븐', label: '🍕 피자/오븐' },
+      { key: '덮밥/볶음밥', label: '🍛 덮밥/볶음밥' },
+      { key: '계란/전', label: '🍳 계란/전' },
+      { key: '브런치/샐러드', label: '🥗 브런치' },
+      { key: '야식/안주', label: '🥟 야식/안주' },
+      { key: '해장요리', label: '🍜 해장요리' },
+      { key: '다이어트', label: '🥑 다이어트' },
+      { key: '아이반찬', label: '🍼 아이반찬' },
+      { key: '10분 초스피드', label: '⚡ 10분 스피드' },
+      { key: '디저트/베이킹', label: '🍰 디저트' },
+    ];
+
+    let recipes = [];
+    let catalogItems = [];
+    let catalogTotalAll = 0;
+    let catalogTotalMatched = 0;
+    let catalogPage = 1;
+    let catalogHasMore = false;
+    let searchDebounce = null;
+    let activeCategory = '전체';
+    let selectedRecipe = null;
+    let selectedServings = 2;
+    let missingSet = new Set();
+    let stepIndex = 0;
+    let timers = [];
+    let timerInterval = null;
+    let lkRoom = null;
+    let wakeLock = null;
+    let cookStartedAt = 0;
+    let diarySubTab = 'made';
+
+    // 사용자 설정 (localStorage 영속)
+    let userPrefs = JSON.parse(localStorage.getItem('mom_prefs') || '{"tone":"casual","defaultServings":2,"disliked":["오이"]}');
+    let favorites = new Set(JSON.parse(localStorage.getItem('mom_favs') || '[]'));
+    let diaryEntries = JSON.parse(localStorage.getItem('mom_diary') || '[]');
+
+    function savePrefs() { localStorage.setItem('mom_prefs', JSON.stringify(userPrefs)); }
+    function saveFavs() { localStorage.setItem('mom_favs', JSON.stringify(Array.from(favorites))); }
+    function saveDiary() { localStorage.setItem('mom_diary', JSON.stringify(diaryEntries)); }
+
+    function showScreen(id, isFullscreen = false) {
+      document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.getElementById('tab-bar').classList.toggle('hidden', isFullscreen);
+      document.body.classList.toggle('fullscreen-mode', isFullscreen);
+      window.scrollTo(0, 0);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('nav-' + tab).classList.add('active');
+      if (tab === 'home') { renderHome(); showScreen('screen-home', false); }
+      if (tab === 'diary') { renderDiary(); showScreen('screen-diary', false); }
+      if (tab === 'my') { renderMy(); showScreen('screen-my', false); }
+    }
+
+    function updateGreeting() {
+      const h = new Date().getHours();
+      const el = document.getElementById('home-greeting');
+      if (h < 11) el.textContent = '아침 챙겨 먹었어?';
+      else if (h < 16) el.textContent = '점심 뭐 해먹을까?';
+      else if (h < 21) el.textContent = '오늘 저녁 뭐 해먹을까?';
+      else el.textContent = '출출하지? 야식 만들까?';
+    }
+
+    async function fetchCatalog(reset = true) {
+      if (reset) {
+        catalogPage = 1;
+        catalogItems = [];
+      }
+      const q = (document.getElementById('search-input').value || '').trim();
+      const params = new URLSearchParams({
+        category: activeCategory,
+        q,
+        page: String(catalogPage),
+        limit: '24',
+      });
+      const res = await fetch('/api/catalog?' + params.toString());
+      const data = await res.json();
+      catalogTotalAll = data.totalAll || 0;
+      catalogTotalMatched = data.totalMatched || 0;
+      catalogHasMore = Boolean(data.hasMore);
+      catalogItems = reset ? (data.items || []) : [...catalogItems, ...(data.items || [])];
+      renderHome();
+    }
+
+    function onSearchInput() {
+      if (searchDebounce) clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => fetchCatalog(true), 180);
+    }
+
+    function loadMoreCatalog() {
+      catalogPage += 1;
+      fetchCatalog(false);
+    }
+
+    async function loadInitial() {
+      updateGreeting();
+      renderCategories();
+      renderMy();
+      try {
+        const [rRes, tRes] = await Promise.all([
+          fetch('/api/recipes'),
+          fetch('/api/tokens/' + encodeURIComponent(USER_ID))
+        ]);
+        recipes = await rRes.json();
+        const tData = await tRes.json();
+        if (typeof tData.balance === 'number') {
+          document.getElementById('token-badge').textContent = '🫛 ' + tData.balance + ' 완두콩';
+          document.getElementById('wallet-balance').textContent = String(tData.balance);
+        }
+        await fetchCatalog(true);
+      } catch {
+        document.getElementById('recipe-list').innerHTML = '<p style="color:#6E5D4F;">서버 연결을 확인해 주세요.</p>';
+      }
+    }
+
+    function renderCategories() {
+      document.getElementById('cat-scroll').innerHTML = CATEGORIES.map(c => `
+        <button class="cat-chip ${activeCategory === c.key ? 'active' : ''}" onclick="selectCategory('${c.key}')">${c.label}</button>
+      `).join('');
+    }
+
+    function selectCategory(key) {
+      activeCategory = key;
+      renderCategories();
+      fetchCatalog(true);
+    }
+
+    function toggleFav(e, id) {
+      e.stopPropagation();
+      if (favorites.has(id)) favorites.delete(id);
+      else favorites.add(id);
+      saveFavs();
+      renderHome();
+      if (document.getElementById('screen-diary').classList.contains('active')) renderDiary();
+    }
+
+    function renderHome() {
+      const q = (document.getElementById('search-input').value || '').trim();
+      const list = document.getElementById('recipe-list');
+      const countHeader = `<div style="font-size:13px;font-weight:700;color:#8C7A6B;margin-bottom:10px;">총 ${catalogTotalMatched.toLocaleString()}개 요리 (전체 ${catalogTotalAll.toLocaleString()}개 학습 완료)</div>`;
+
+      if (catalogItems.length === 0) {
+        const safeQ = q.replace(/'/g, "\\'");
+        list.innerHTML = countHeader + `<div class="card" style="text-align:center; cursor:default; padding:26px 18px;">
+          <div style="font-size:34px; margin-bottom:8px;">👩🏻‍🍳</div>
+          <div style="font-weight:800; margin-bottom:6px;">“${q || activeCategory}” 엄마가 바로 알려줄 수 있어!</div>
+          <div style="font-size:13px; color:#6E5D4F; margin-bottom:14px;">목록에 없어도 요리명만 말하면 엄마 AI가 즉석에서 알려줄게.</div>
+          ${q ? `<button class="cta-btn" style="margin-top:0;padding:13px;" onclick="startCustomDish('${safeQ}', '${activeCategory}')">📞 “${q}” 엄마랑 바로 만들기</button>` : ''}
+        </div>`;
+        return;
+      }
+
+      const cardsHtml = catalogItems.map(r => {
+        const isFav = favorites.has(r.id);
+        return `
+          <div class="card" onclick="selectCatalogItem('${r.id}')">
+            <div class="card-top">
+              <span class="emoji">${r.emoji || '🍲'}</span>
+              <div class="pills">
+                <span class="pill">${r.category || '집밥'}</span>
+                <span class="pill-muted">약 ${r.totalMinutes}분</span>
+                <button class="heart-btn" onclick="toggleFav(event, '${r.id}')">${isFav ? '❤️' : '🤍'}</button>
+              </div>
+            </div>
+            <div class="card-title">${r.title}</div>
+            <div class="card-desc">${r.subtitle || ''}</div>
+            <div class="card-footer">
+              <span style="color:#8C7A6B;">${r.hasFullRecipe ? '✨ 상세 재료표 포함' : '🎙️ 엄마 AI 즉석 코칭'}</span>
+              <span style="color:#D95D39;">${r.hasFullRecipe ? '재료 확인하기 →' : '바로 요리하기 →'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const moreBtn = catalogHasMore
+        ? `<button class="toggle-btn" style="width:100%;padding:14px;margin-top:4px;font-size:14px;color:#D95D39;" onclick="loadMoreCatalog()">요리 더 보기 (${catalogItems.length} / ${catalogTotalMatched}) ↓</button>`
+        : '';
+
+      list.innerHTML = countHeader + cardsHtml + moreBtn;
+    }
+
+    function selectCatalogItem(id) {
+      const full = recipes.find(r => r.id === id);
+      if (full) {
+        selectRecipe(id);
+        return;
+      }
+      const cat = catalogItems.find(c => c.id === id);
+      if (!cat) return;
+      startCustomDish(cat.title, cat.category, cat.id, cat.emoji, cat.totalMinutes);
+    }
+
+    function startCustomDish(title, category, id, emoji, totalMinutes) {
+      selectedRecipe = {
+        id: id || ('custom-' + Date.now()),
+        title,
+        subtitle: `${title} 엄마표 실시간 코칭`,
+        emoji: emoji || '🍳',
+        category: category || '집밥',
+        servings: userPrefs.defaultServings || 2,
+        totalMinutes: totalMinutes || 20,
+        ingredients: [],
+        steps: [
+          { stepNumber: 1, title: '재료 확인 및 손질', spokenGuide: `${title}에 필요한 재료부터 엄마가 알려줄게!` },
+          { stepNumber: 2, title: '양념 준비', spokenGuide: '밥숟가락 기준으로 맛있는 양념 비율 맞춰보자.' },
+          { stepNumber: 3, title: '본격 조리', spokenGuide: '불 조절하면서 단계별로 같이 만들어보자.' },
+          { stepNumber: 4, title: '간 맞추기 & 완성', spokenGuide: '마지막 간 보고 맛있게 마무리하자!' },
+        ],
+        sosTips: [],
+      };
+      selectedServings = userPrefs.defaultServings || 2;
+      missingSet = new Set();
+      startCooking();
+    }
+
+    function startFreeFridge() {
+      const free = recipes.find(r => r.id === 'free-fridge');
+      if (!free) return;
+      selectedRecipe = free;
+      selectedServings = userPrefs.defaultServings || 1;
+      missingSet = new Set();
+      startCooking();
+    }
+
+    function selectRecipe(id) {
+      selectedRecipe = recipes.find(r => r.id === id);
+      if (!selectedRecipe) return;
+      selectedServings = userPrefs.defaultServings || 2;
+      missingSet = new Set();
+      document.getElementById('ing-title').textContent = (selectedRecipe.emoji || '🍲') + ' ' + selectedRecipe.title;
+      setServings(selectedServings);
+      showScreen('screen-ingredients', true);
+    }
+
+    function setServings(n) {
+      selectedServings = n;
+      [1, 2, 3].forEach(i => {
+        document.getElementById('serv-' + i).classList.toggle('active', i === n);
+      });
+      renderIngredients();
+    }
+
+    function toggleMissing(name) {
+      if (missingSet.has(name)) missingSet.delete(name);
+      else missingSet.add(name);
+      renderIngredients();
+    }
+
+    function renderIngredients() {
+      const list = document.getElementById('ing-list');
+      const items = selectedRecipe.ingredients || [];
+      const ratioNote = selectedServings !== selectedRecipe.servings
+        ? ` · ${selectedServings}인분 기준 엄마가 자동 계산` : '';
+      list.innerHTML = items.map(item => {
+        const isMissing = missingSet.has(item.name);
+        const tip = item.substituteTip || '괜찮아! 생략하거나 다른 재료로 맞춰볼게.';
+        const shopUrl = 'https://www.coupang.com/np/search?q=' + encodeURIComponent(item.name);
+        return `
+          <div class="ing-item ${isMissing ? 'missing' : ''}">
+            <div class="ing-row">
+              <div>
+                <div class="ing-name">${item.name}</div>
+                <div class="ing-amt">${item.amountSpoken}${ratioNote}</div>
+              </div>
+              <button class="toggle-btn" onclick="toggleMissing('${item.name.replace(/'/g, "\\'")}')">
+                ${isMissing ? '없어요 ✓' : '있어요'}
+              </button>
+            </div>
+            ${isMissing ? `
+              <div class="sub-box">
+                <div class="sub-header">
+                  <span class="sub-label">💡 엄마의 대체 추천</span>
+                  <a class="buy-pill" href="${shopUrl}" target="_blank" rel="noopener">🛒 바로 담기</a>
+                </div>
+                <div class="sub-tip">${tip}</div>
+              </div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setDiarySubTab(tab) {
+      diarySubTab = tab;
+      document.getElementById('diary-tab-made').classList.toggle('active', tab === 'made');
+      document.getElementById('diary-tab-fav').classList.toggle('active', tab === 'fav');
+      renderDiary();
+    }
+
+    function renderDiary() {
+      const count = diaryEntries.length;
+      document.getElementById('diary-count-pill').textContent = `이번 달 ${count}끼`;
+      if (count > 0) {
+        document.getElementById('achieve-title').textContent = `이번 달 엄마랑 ${count}끼 해먹었어! 🍲`;
+        document.getElementById('achieve-sub').textContent = `배달비 약 ${(count * 2).toLocaleString()}만 원 아꼈다 👏`;
+      }
+      const list = document.getElementById('diary-list');
+      if (diarySubTab === 'fav') {
+        const favList = recipes.filter(r => favorites.has(r.id));
+        if (favList.length === 0) {
+          list.innerHTML = '<div class="card" style="text-align:center;cursor:default;color:#6E5D4F;">아직 찜한 레시피가 없어. 홈에서 🤍를 눌러 담아봐!</div>';
+          return;
+        }
+        list.innerHTML = favList.map(r => `
+          <div class="card" onclick="selectRecipe('${r.id}')">
+            <div class="card-top">
+              <span class="emoji">${r.emoji}</span>
+              <button class="heart-btn" onclick="toggleFav(event, '${r.id}')">❤️</button>
+            </div>
+            <div class="card-title">${r.title}</div>
+            <div class="card-desc">${r.subtitle}</div>
+          </div>
+        `).join('');
+        return;
+      }
+      if (diaryEntries.length === 0) {
+        list.innerHTML = '<div class="card" style="text-align:center;cursor:default;color:#6E5D4F;padding:28px 18px;">엄마랑 첫 요리를 완성하면 여기에 엄마의 한줄 메모가 자동으로 기록돼! 👩🏻‍🍳</div>';
+        return;
+      }
+      list.innerHTML = diaryEntries.map(d => `
+        <div class="card" style="cursor:default;">
+          <div class="card-top">
+            <span class="emoji">${d.emoji}</span>
+            <span class="pill-muted">${d.date} · ${d.servings}인분 · ${d.minutes}분</span>
+          </div>
+          <div class="card-title">${d.title}</div>
+          ${d.isFreeFridge ? '<div style="margin-top:4px;"><span class="pill" style="background:#EAF5ED;color:#236E3B;">🧊 냉장고 털이 자유레시피</span></div>' : ''}
+          <div class="diary-memo"><b>👩🏻‍🍳 엄마의 한줄 메모:</b> ${d.memo}</div>
+          <button class="toggle-btn" style="width:100%; padding:11px; color:#D95D39;" onclick="selectRecipe('${d.recipeId}')">다시 만들기 →</button>
+        </div>
+      `).join('');
+    }
+
+    function renderMy() {
+      const cn = userPrefs.callName || '';
+      document.getElementById('call-none').classList.toggle('active', cn === '');
+      document.getElementById('call-son').classList.toggle('active', cn === '우리 아들');
+      document.getElementById('call-daughter').classList.toggle('active', cn === '우리 딸');
+      document.getElementById('tone-casual').classList.toggle('active', userPrefs.tone !== 'polite');
+      document.getElementById('tone-polite').classList.toggle('active', userPrefs.tone === 'polite');
+      [1, 2, 3].forEach(i => {
+        document.getElementById('def-serv-' + i).classList.toggle('active', (userPrefs.defaultServings || 2) === i);
+      });
+      const tagsEl = document.getElementById('disliked-tags');
+      const tags = userPrefs.disliked || [];
+      tagsEl.innerHTML =
+        tags.map(t => `<span class="tag-chip" onclick="removeDisliked('${t}')">${t} ×</span>`).join('') +
+        `<span class="tag-chip" style="background:#FDECE6;color:#C84B28;" onclick="addDisliked()">+ 재료 추가</span>`;
+    }
+
+    function setCallName(name) { userPrefs.callName = name; savePrefs(); renderMy(); }
+    function setTone(t) { userPrefs.tone = t; savePrefs(); renderMy(); }
+    function setDefaultServings(n) { userPrefs.defaultServings = n; savePrefs(); renderMy(); }
+    function removeDisliked(name) {
+      userPrefs.disliked = (userPrefs.disliked || []).filter(x => x !== name);
+      savePrefs(); renderMy();
+    }
+    function addDisliked() {
+      const val = prompt('못 먹거나 알레르기가 있는 재료를 입력해 주세요 (예: 오이, 땅콩, 고수)');
+      if (val && val.trim()) {
+        userPrefs.disliked = Array.from(new Set([...(userPrefs.disliked || []), val.trim()]));
+        savePrefs(); renderMy();
+      }
+    }
+
+    function renderStep() {
+      if (!selectedRecipe) return;
+      const step = selectedRecipe.steps[stepIndex];
+      document.getElementById('cook-progress').textContent = `${stepIndex + 1} / ${selectedRecipe.steps.length}`;
+      document.getElementById('progress-fill').style.width = `${((stepIndex + 1) / selectedRecipe.steps.length) * 100}%`;
+      document.getElementById('step-title').textContent = `STEP ${step.stepNumber} · ${step.title}`;
+      document.getElementById('step-cue').textContent = step.visualCue ? `👀 완료 기준: ${step.visualCue}` : '';
+    }
+
+    function formatSec(s) {
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function renderTimers() {
+      document.getElementById('timer-row').innerHTML = timers.map(t => `
+        <div class="timer-chip">
+          <span>⏱ ${t.label}</span>
+          <span class="timer-val">${formatSec(t.remaining)}</span>
+        </div>
+      `).join('');
+    }
+
+    function startOrResetTimer(seconds, label) {
+      const cleanLabel = (label || '요리 타이머').trim();
+      const idx = timers.findIndex(t => t.label === cleanLabel || timers.length === 1);
+      if (idx >= 0) timers[idx] = { label: cleanLabel, remaining: seconds };
+      else timers.push({ label: cleanLabel, remaining: seconds });
+      renderTimers();
+    }
+
+    function showError(msg) {
+      const box = document.getElementById('err-box');
+      if (!msg) { box.classList.remove('show'); return; }
+      box.textContent = msg;
+      box.classList.add('show');
+    }
+
+    async function startCooking() {
+      if (!selectedRecipe) return;
+      stepIndex = 0;
+      timers = [];
+      cookStartedAt = Date.now();
+      showError('');
+      document.getElementById('sos-card').classList.remove('show');
+      document.getElementById('bubble-user').classList.remove('show');
+      document.getElementById('mom-text').textContent = '엄마 연결 중이야, 잠깐만 기다려줘~';
+      document.getElementById('cook-title').textContent = `${selectedRecipe.emoji || '🍲'} ${selectedRecipe.title} (${selectedServings}인분)`;
+      renderStep();
+      renderTimers();
+      showScreen('screen-cooking', true);
+
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen').catch(() => null);
+        }
+
+        const res = await fetch('/api/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: USER_ID,
+            recipeId: selectedRecipe.id,
+            customDishTitle: selectedRecipe.title,
+            customDishCategory: selectedRecipe.category || '집밥',
+            missingIngredients: Array.from(missingSet),
+            servings: selectedServings,
+            tone: userPrefs.tone || 'casual',
+            callName: userPrefs.callName || '',
+            dislikedIngredients: userPrefs.disliked || [],
+          })
+        });
+        const creds = await res.json();
+        if (!res.ok) throw new Error(creds.error || '세션 시작 실패');
+
+        const LK = window.LivekitClient;
+        const room = new LK.Room({
+          adaptiveStream: true,
+          dynacast: true,
+          audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        lkRoom = room;
+
+        room.on(LK.RoomEvent.TrackSubscribed, (track) => {
+          if (track.kind === LK.Track.Kind.Audio) {
+            const el = track.attach();
+            el.autoplay = true;
+            el.playsInline = true;
+            document.getElementById('audio-container').appendChild(el);
+          }
+        });
+
+        room.on(LK.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+          const pill = document.getElementById('status-pill');
+          const orb = document.getElementById('orb');
+          pill.className = 'status-pill';
+          orb.className = 'orb';
+          if (speakers.some(p => !p.isLocal)) {
+            pill.classList.add('mom');
+            pill.textContent = '🔊 엄마가 말하는 중';
+            orb.classList.add('mom');
+            orb.textContent = '👩🏻‍🍳';
+          } else if (speakers.some(p => p.isLocal)) {
+            pill.classList.add('user');
+            pill.textContent = '🎙️ 내 목소리 인식 중';
+            orb.classList.add('user');
+            orb.textContent = '🎙️';
+          } else {
+            pill.textContent = '📞 실시간 통화 연결됨';
+            orb.textContent = '📞';
+          }
+        });
+
+        room.on(LK.RoomEvent.TranscriptionReceived, (segments, participant) => {
+          const text = segments.map(s => s.text).join(' ').trim();
+          if (!text) return;
+          if (participant && participant.isLocal) {
+            document.getElementById('user-text').textContent = text;
+            document.getElementById('bubble-user').classList.add('show');
+          } else {
+            document.getElementById('mom-text').textContent = text;
+          }
+        });
+
+        room.on(LK.RoomEvent.DataReceived, (payload, _p, _k, topic) => {
+          if (topic && topic !== 'mom-ui-event') return;
+          try {
+            const ev = JSON.parse(new TextDecoder().decode(payload));
+            if (ev.type === 'next_step') {
+              document.getElementById('sos-card').classList.remove('show');
+              stepIndex = Math.min(stepIndex + 1, selectedRecipe.steps.length - 1);
+              renderStep();
+            } else if (ev.type === 'prev_step') {
+              document.getElementById('sos-card').classList.remove('show');
+              stepIndex = Math.max(stepIndex - 1, 0);
+              renderStep();
+            } else if (ev.type === 'set_timer') {
+              startOrResetTimer(Number(ev.seconds || 60), ev.label);
+            } else if (ev.type === 'show_sos_tip') {
+              document.getElementById('sos-title').textContent = '🛟 엄마의 SOS: ' + (ev.title || '');
+              document.getElementById('sos-body').textContent = ev.recoveryGuide || '';
+              document.getElementById('sos-card').classList.add('show');
+            } else if (ev.type === 'finish_cooking') {
+              handleFinishCooking(ev.closingMessage, ev.dishTitle);
+            }
+          } catch {}
+        });
+
+        await room.connect(creds.livekitUrl, creds.token);
+        await room.startAudio();
+        await room.localParticipant.setMicrophoneEnabled(true);
+        document.getElementById('status-pill').textContent = '📞 실시간 통화 연결됨';
+
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+          let changed = false;
+          timers = timers.map(t => { changed = true; return { ...t, remaining: t.remaining - 1 }; }).filter(t => t.remaining > 0);
+          if (changed) renderTimers();
+        }, 1000);
+      } catch (err) {
+        showError('연결 오류: ' + (err.message || err));
+      }
+    }
+
+    function playHangupChime() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.14);
+          osc.stop(ctx.currentTime + i * 0.14 + 0.36);
+        });
+      } catch {}
+    }
+
+    function handleFinishCooking(closingMsg, dishTitle) {
+      document.getElementById('status-pill').textContent = '🎉 요리 완성! 곧 통화가 종료됩니다...';
+      setTimeout(async () => {
+        playHangupChime();
+        if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+        if (lkRoom) {
+          try {
+            await lkRoom.localParticipant.setMicrophoneEnabled(false);
+            await lkRoom.disconnect();
+          } catch {}
+          lkRoom = null;
+        }
+        document.getElementById('audio-container').innerHTML = '';
+        if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
+
+        const elapsedMin = Math.max(1, Math.round((Date.now() - cookStartedAt) / 60000));
+        const today = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+        const memo = closingMsg || '오늘 진짜 잘했어! 맛있게 먹고 다음에 또 같이 만들자~';
+        const isFreeFridge = Boolean(selectedRecipe && selectedRecipe.id === 'free-fridge');
+        const finalTitle = (dishTitle && dishTitle.trim()) || (selectedRecipe ? selectedRecipe.title : '오늘의 요리');
+        if (selectedRecipe) {
+          diaryEntries.unshift({
+            recipeId: selectedRecipe.id,
+            title: finalTitle,
+            isFreeFridge,
+            emoji: isFreeFridge ? '🍳' : (selectedRecipe.emoji || '🍲'),
+            servings: selectedServings,
+            minutes: elapsedMin,
+            date: today,
+            memo,
+          });
+          saveDiary();
+        }
+        document.getElementById('complete-title').textContent =
+          (isFreeFridge ? '🍳 ' : (selectedRecipe ? selectedRecipe.emoji + ' ' : '')) + finalTitle + ' 완성!';
+        document.getElementById('complete-msg').textContent = memo;
+        document.getElementById('complete-meta').textContent =
+          (isFreeFridge ? '🧊 냉장고 털이 자유레시피 · ' : '') +
+          `${selectedServings}인분 · 약 ${elapsedMin}분 소요 · 마이크와 통화가 종료되었어요.`;
+        showScreen('screen-complete', true);
+      }, 7500);
+    }
+
+    async function endCooking() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      if (lkRoom) { try { await lkRoom.disconnect(); } catch {} lkRoom = null; }
+      document.getElementById('audio-container').innerHTML = '';
+      if (wakeLock) { try { await wakeLock.release(); } catch {} wakeLock = null; }
+      switchTab('home');
+    }
+
+    loadInitial();
+  </script>
+</body>
+</html>

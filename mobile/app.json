@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "엄마의 요리",
+    "slug": "moms-cooking",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": [
+      "ios"
+    ],
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.momscooking.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "요리하는 동안 엄마 AI와 핸즈프리 음성으로 대화하기 위해 마이크 권한이 필요합니다.",
+        "UIBackgroundModes": [
+          "audio"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bitcode": false
+    },
+    "plugins": [
+      "expo-audio",
+      "@livekit/react-native-expo-plugin",
+      "@config-plugins/react-native-webrtc"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "65895230-91aa-484f-b74f-542fa389823b"
+      }
+    }
+  }
+}
