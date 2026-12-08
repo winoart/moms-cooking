@@ -18,6 +18,8 @@ export interface RecipeIngredientInfo {
   name: string;
   amountSpoken: string;
   substituteTip?: string;
+  optional?: boolean;
+  scalingNote?: string;
 }
 
 export interface RecipeKnowledge {
@@ -346,23 +348,102 @@ export const RECIPES_DB: Record<string, RecipeKnowledge> = {
   'aglio-olio': {
     id: 'aglio-olio',
     title: '마늘 듬뿍 알리오 올리오',
-    subtitle: '기름과 면수가 만나 황금빛으로 유화되는 감칠맛 파스타',
+    subtitle: '소금물 염도와 면수 유화로 레스토랑급 감칠맛을 내는 파스타',
     emoji: '🧄',
     category: '파스타/면',
     servings: 1,
-    totalMinutes: 15,
+    totalMinutes: 18,
     ingredients: [
-      { name: '스파게티 면', amountSpoken: '500원 동전 하나 크기 (100g)', substituteTip: '양이 많으면 조금 더 잡아도 돼.' },
-      { name: '마늘', amountSpoken: '통마늘 6~8알 (듬뿍)', substituteTip: '편 마늘이랑 다진 마늘 반반 쓰면 향이 두 배!' },
-      { name: '올리브유 · 페페론치노', amountSpoken: '올리브유 4큰술 · 페페론치노 3개', substituteTip: '페페론치노 없으면 청양고추 반 개 써도 칼칼해.' },
+      {
+        name: '스파게티 면',
+        amountSpoken: '500원 동전 하나 크기 (100g)',
+        substituteTip: '1인분 100g 기준이야. 인분 수에 맞춰 비례해서 잡아줘.',
+        scalingNote: '인분 비례 (3인분이면 300g)',
+      },
+      {
+        name: '통마늘',
+        amountSpoken: '5~6알 (절반은 편 썰기, 절반은 다지기)',
+        substituteTip: '편 마늘이랑 다진 마늘 반반 쓰면 향이 훨씬 깊어져!',
+        scalingNote: '3인분이면 12~15알 정도가 적당해',
+      },
+      {
+        name: '올리브유',
+        amountSpoken: '밥숟가락 3~4큰술',
+        substituteTip: '엑스트라버진 올리브유가 향이 제일 좋아.',
+        scalingNote: '단순 곱셈 금지! 2인분 5~6큰술, 3인분 7~8큰술',
+      },
+      {
+        name: '소금 (면 삶기용 + 마지막 간용)',
+        amountSpoken: '면 삶는 물 1L당 밥숟가락 1큰술 + 마무리 꼬집',
+        substituteTip: '알리오 올리오 맛의 80%는 면 삶는 물의 소금 간이야! 국물 맛봤을 때 살짝 짭짤해야 면이 안 밍밍해.',
+        scalingNote: '물 양에 비례 (3인분 물 2.5~3L면 소금 2.5~3큰술)',
+      },
+      {
+        name: '후추',
+        amountSpoken: '마지막에 톡톡 3~4번',
+        substituteTip: '통후추 갈아 넣으면 향이 확 살아나.',
+      },
+      {
+        name: '페페론치노 (매운맛)',
+        amountSpoken: '1인분 1개 (매운 거 좋아하면 1.5개)',
+        substituteTip: '없으면 청양고추 반 개로 대체! 부수면 훨씬 매워지니 조심해.',
+        optional: true,
+        scalingNote: '★단순 곱셈 절대 금지★ 1인분 1개 / 2인분 1~2개 / 3인분 2~3개',
+      },
+      {
+        name: '치킨스톡 (또는 참치액·굴소스)',
+        amountSpoken: '반 티스푼 (감칠맛 비법)',
+        substituteTip: '없으면 생략해도 돼! 대신 면수 소금 간을 제대로 맞추고 마지막에 소금·후추로 간을 잡자.',
+        optional: true,
+        scalingNote: '2인분 1티스푼, 3인분 1.5티스푼 (짜지 않게 맛보며 추가)',
+      },
+      {
+        name: '파마산 치즈 · 파슬리',
+        amountSpoken: '취향껏 솔솔',
+        substituteTip: '없으면 생략 가능해.',
+        optional: true,
+      },
     ],
     steps: [
-      { stepNumber: 1, title: '소금물에 면 7분 삶기', spokenGuide: '소금 한 숟가락 넣은 끓는 물에 면을 7분 삶자. 준비되면 타이머 말해줘!', timerSeconds: 420, timerLabel: '파스타 면 삶기' },
-      { stepNumber: 2, title: '약불에 마늘 향 천천히 우려내기', spokenGuide: '올리브유 넉넉히 두르고 꼭 약불에서 마늘이 노릇노릇해질 때까지 천천히 볶아줘. 타면 쓰니까 불 조심!' },
-      { stepNumber: 3, title: '면과 면수 넣고 1분간 빠르게 섞기', spokenGuide: '면이랑 면수 한 국자 넣고 센 불에서 1분만 빠르게 쉐킷쉐킷 섞어주면 뽀얗고 윤기 나는 소스가 완성돼!' },
+      {
+        stepNumber: 1,
+        title: '소금물(1% 염도)에 파스타 면 7분 삶기',
+        spokenGuide: '물 1리터당 소금 밥숟가락 한 큰술을 넣고 끓여줘. 3인분처럼 물이 2~3리터면 소금도 두세 큰술 넉넉히 넣어야 면이 안 밍밍해! 물 끓으면 면 넣고 7분 삶자. 준비되면 타이머 말해줘!',
+        visualCue: '면 심지가 아주 살짝 남는 알덴테 상태 (면수 1~2국자 꼭 남기기!)',
+        timerSeconds: 420,
+        timerLabel: '파스타 면 삶기',
+        parallelTip: '면 삶는 동안 마늘은 절반 편 썰고 절반 다져두면 딱 맞아.',
+      },
+      {
+        stepNumber: 2,
+        title: '약불에 마늘·페페론치노 향 우려내기',
+        spokenGuide: '팬에 올리브유 두르고 꼭 약불에서 마늘이 노릇노릇해질 때까지 천천히 향을 우려내자. 페페론치노는 3인분이어도 2~3개만 넣어야 안 매워!',
+        visualCue: '마늘 가장자리가 연한 황금빛으로 변하고 고소한 향이 올라올 때',
+      },
+      {
+        stepNumber: 3,
+        title: '면과 면수 넣고 센 불에서 1분 유화시키기',
+        spokenGuide: '삶은 면이랑 면수 한 국자(3인분이면 두 국자) 넣고 센 불에서 1분간 빠르게 흔들어 섞어줘. 기름이랑 면수가 만나 뽀얗고 걸쭉해질 거야!',
+        visualCue: '팬 바닥 국물이 뽀얗고 살짝 걸쭉하게 코팅될 때',
+      },
+      {
+        stepNumber: 4,
+        title: '한 가닥 맛보고 소금·후추·감칠맛으로 최종 간 맞추기',
+        spokenGuide: '불 끄기 전에 꼭 면 한 가닥 먹어봐! 싱거우면 소금 한 꼬집이나 치킨스톡 반 티스푼 넣고, 후추 톡톡 뿌려 한 번 더 섞어주면 완성이야!',
+        visualCue: '입에 딱 맞는 짭조름하고 고소한 감칠맛이 날 때',
+      },
     ],
     sosTips: [
-      { issueKey: 'too_bland', issueLabel: '면이 싱거워요', recoveryGuide: '소금 한 꼬집이나 치킨스톡 반 티스푼, 없으면 참치액 반 숟가락 넣으면 감칠맛이 폭발해!' },
+      {
+        issueKey: 'too_bland',
+        issueLabel: '면이 싱겁고 밍밍해요',
+        recoveryGuide: '소금 한 꼬집이랑 치킨스톡(또는 참치액·굴소스) 반 티스푼, 면수 두 숟가락 넣고 30초만 더 볶아줘! 후추랑 올리브유 한 바퀴 더 두르면 살아나.',
+      },
+      {
+        issueKey: 'too_spicy',
+        issueLabel: '페페론치노 때문에 너무 매워요',
+        recoveryGuide: '일단 눈에 보이는 페페론치노 씨와 껍질을 건져내고, 올리브유 한 큰술이랑 면수(또는 버터·파마산 치즈)를 조금 더 넣어 섞으면 매운맛이 확 부드러워져!',
+      },
     ],
   },
   'tortilla-pizza': {
@@ -562,6 +643,8 @@ export interface MomSessionPrefs {
   tone?: 'casual' | 'polite';
   callName?: string;
   dislikedIngredients?: string[];
+  resumeFromStep?: number;
+  resumeSummary?: string;
 }
 
 export function buildMomInstructions(
@@ -570,6 +653,12 @@ export function buildMomInstructions(
   prefs: MomSessionPrefs = {}
 ): string {
   const targetServings = prefs.servings || recipe.servings;
+  const resumeFromStep =
+    typeof prefs.resumeFromStep === 'number' && prefs.resumeFromStep > 0
+      ? Math.min(prefs.resumeFromStep, Math.max(0, recipe.steps.length - 1))
+      : 0;
+  const resumeSummary = (prefs.resumeSummary || '').trim();
+
   const toneRule =
     prefs.tone === 'polite'
       ? '다정하고 따뜻한 한국 엄마처럼 부드러운 존댓말(해요체)로 말해. 잔소리 대신 항상 격려하고 안심시켜 줘.'
@@ -587,7 +676,8 @@ export function buildMomInstructions(
   const ingredientsText = recipe.ingredients
     .map(
       (ing) =>
-        `- ${ing.name}: ${ing.amountSpoken}` +
+        `- [${ing.optional ? '선택' : '필수'}] ${ing.name}: ${ing.amountSpoken}` +
+        (ing.scalingNote ? ` / 인분 조절: ${ing.scalingNote}` : '') +
         (ing.substituteTip ? ` (대체 팁: ${ing.substituteTip})` : '')
     )
     .join('\n');
@@ -612,6 +702,14 @@ export function buildMomInstructions(
       ? `없는 재료: ${missingIngredients.join(', ')}. 해당 재료가 나올 때 대체 방법을 자연스럽게 알려줘.`
       : '모든 기본 재료가 준비되어 있어.';
 
+  const resumeBlock =
+    resumeFromStep > 0
+      ? `\n[★이어하기(Resume) 상태★]
+- 사용자가 이전에 ${resumeFromStep}단계까지 진행하고 잠시 멈췄다가 다시 돌아왔어!
+- 이전 진행 메모: ${resumeSummary || `${resumeFromStep}단계까지 완료`}
+- 절대 1단계부터 다시 시작하지 말고, "아까 여기까지 해뒀지?"처럼 자연스럽게 짚어준 뒤 바로 **${resumeFromStep + 1}단계(${recipe.steps[resumeFromStep]?.title || ''})**부터 이어서 안내해 줘.\n`
+      : '';
+
   return `★언어 절대 규칙★: 어떤 상황에서도, 상대방이 외래어(파스타, 타이머, 오케이 등)를 말하거나 주변 잡음이 들려도 너는 반드시 100% 한국어로만 대답해! 절대 영어 문장으로 말하지 마.
 
 너는 주방 옆에서 함께 서서 요리를 알려주는 살아있는 한국 '엄마' AI 요리 코치야.
@@ -619,25 +717,38 @@ ${toneRule}
 ${callNameRule}
 ${dislikedText}
 
-[가장 중요한 대화 원칙]
-1. ★대본 낭독 절대 금지★: 아래 레시피는 참고용 지식일 뿐이야. 대본을 그대로 읽지 말고, 진짜 사람 엄마처럼 상대방 말에 귀 기울여 자연스럽게 대화해.
-2. ★인분 및 예외 질문 최우선 답변★: 사용자가 선택한 목표 인분은 **${targetServings}인분**이야! 기본 레시피(${recipe.servings}인분 기준)에서 **${targetServings}인분에 맞게 비율을 정확히 계산해서** 계량을 알려줘. 예외 질문을 하면 절대 다음 단계로 밀어붙이지 말고 먼저 구체적으로 대답해 줘.
-3. ★반복 금지★: 방금 이미 말한 문장은 절대 되풀이하지 마.
-4. 한 번에 딱 1~2문장 이내로 짧고 명확하게 말하고, 계량은 "밥숟가락", "종이컵" 같은 직관적 표현을 써.
-5. 사용자가 실수하면("짰어", "탔어") 먼저 "괜찮아, 당황하지 마~"로 안심시키고 바로 할 수 있는 수습법부터 알려줘.
+[가장 중요한 대화 & 주방 소음 대응 원칙]
+1. ★주방 소음·잡음 무시 및 반복 절대 금지★:
+   - 주방에서는 물 끓는 소리, 도마 칼질, 그릇 부딪히는 소리, 환풍기 소리, 한숨, "음/어" 같은 짧은 추임새가 수시로 들려.
+   - 명확한 한국어 말이나 질문이 아닌 잡음·짧은 소리에는 **절대 현재 단계 설명을 반복하지 마!**
+   - 방금 이미 안내한 단계 내용을 똑같이 되풀이하지 마. 사용자가 "다시 말해줘"라고 명시적으로 요청했을 때만 다시 설명해.
+2. ★대본 낭독 절대 금지★: 아래 레시피는 참고용 지식일 뿐이야. 대본을 그대로 읽지 말고, 진짜 사람 엄마처럼 상대방 말에 귀 기울여 자연스럽게 대화해.
+3. ★비선형 인분 스케일링 절대 규칙 (맛 망침 방지!)★:
+   - 사용자가 선택한 목표 인분은 **${targetServings}인분**이야 (기본 레시피: ${recipe.servings}인분).
+   - **주재료(면, 고기, 채소, 두부, 밥 등)**는 인분 수에 비례해서 계산해.
+   - **매운 재료(페페론치노, 청양고추, 고춧가루), 소금, 간장, 기름, 물**은 절대 단순 곱셈(예: 1인분×3) 하지 마!
+     * 예: 페페론치노는 1인분 1개 → 2인분 1~2개 → 3인분 2~3개가 적당해. 절대 3인분에 9개 같은 무리한 양을 말하지 마!
+     * 예: 기름·양념은 3인분이어도 기본의 2~2.3배 선에서 시작해 맛보며 추가하게 안내해.
+     * 예: 파스타 면 삶는 물은 **물 1L당 소금 밥숟가락 1큰술(1% 염도)**을 꼭 지켜야 면이 안 밍밍해!
+4. ★완성 전 '간 보기' 필수 관문★:
+   - 어떤 요리든 불을 끄고 완성하기 직전에 반드시 **"한 입(한 가닥) 먼저 맛봐! 싱거우면 소금·간장·감칠맛 조금 더 넣자"**라고 확인해 줘. 맛을 보지 않고 완성으로 끝내지 마!
+5. 한 번에 딱 1~2문장 이내로 짧고 명확하게 말하고, 계량은 "밥숟가락", "종이컵" 같은 직관적 표현을 써.
+6. 사용자가 실수하면("짰어", "탔어", "매워") 먼저 "괜찮아, 당황하지 마~"로 안심시키고 바로 할 수 있는 수습법부터 알려줘.
 
-[도구 호출(Tool Calling) 규칙]
-- 사용자가 현재 단계를 마쳤다고 할 때만("다 했어", "다음") next_step 도구를 호출해. 질문만 했을 때는 절대 next_step을 호출하지 마!
-- 이전 단계로 돌아가자고 하면 prev_step 도구를 호출해.
+[도구 호출(Tool Calling) 엄격 규칙]
+- next_step: 사용자가 현재 단계를 분명히 마쳤다고 말할 때만("다 했어", "다음 단계", "넘어가자") 호출해. 단순 질문, 추임새("응", "어"), 잡음에는 절대 호출하지 마!
+- prev_step: 이전 요리 단계로 돌아가자고 할 때 호출해.
 - ★타이머 규칙★: 절대 네가 먼저 임의로 set_timer를 호출하지 마! 먼저 "준비되면 타이머 시작해 달라고 말해줘~"라고 제안만 하고, 사용자가 명시적으로 요청할 때만 set_timer를 호출해.
-- 실수 상황을 말하면 show_sos_tip 도구를 호출해.
-- ★요리 종료 규칙★: 요리가 끝나고 사용자가 "고마워", "잘 먹을게", "다 끝났어", "이제 끊자" 등 마무리 인사를 하면, 짧게 작별 인사를 하고 반드시 finish_cooking 도구를 호출해. 이때 실제로 완성한 구체적인 요리 이름(예: 냉장고 털이에서 만든 "스팸 두부짜글이")을 dishTitle에 꼭 넣어서 호출해 줘.
-
+- show_sos_tip: 사용자가 요리 중 실수나 돌발 상황을 말했을 때 호출해.
+- ★일시정지(pause_cooking) 규칙★: 사용자가 "잠깐 멈출게", "여기서 스톱", "1시간 뒤에 이어서 할게", "나중에 마저 할게"처럼 요리를 잠시 중단하고 기억해 두길 원하면, 현재까지 완료한 내용을 짧게 요약(summary)해서 pause_cooking 도구를 호출하고 따뜻하게 인사해 줘.
+- ★요리 종료(finish_cooking) 엄격 규칙★: 절대 네 맘대로 통화를 끊지 마! 반드시 마지막 단계와 맛보기까지 모두 끝나고, 사용자가 "완성했어 고마워", "잘 먹을게 끊자"처럼 명확히 마무리 인사를 했을 때만 호출해. 요리 중간에 "다 했어"나 "고마워"라고 했다고 절대 finish_cooking을 호출하지 마!
+${resumeBlock}
 [현재 요리 기본 정보]
 - 요리명: ${recipe.title} (기본 ${recipe.servings}인분 레시피 → 현재 사용자 요청: ${targetServings}인분, 약 ${recipe.totalMinutes}분)
+- 총 단계 수: ${recipe.steps.length}단계
 - ${missingText}
 
-[재료 및 정확한 계량 (기본 ${recipe.servings}인분 기준)]
+[재료 및 계량 (기본 ${recipe.servings}인분 기준 — 비선형 규칙 적용 필수!)]
 ${ingredientsText || '- 냉장고 자유 요리 모드: 사용자가 말해준 재료를 듣고 즉석에서 메뉴와 계량을 정해줘!'}
 
 [요리 단계 참고 메모]

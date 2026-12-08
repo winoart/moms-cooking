@@ -42,6 +42,8 @@ export default defineAgent({
     let tone: 'casual' | 'polite' = 'casual';
     let callName = '';
     let dislikedIngredients: string[] = [];
+    let resumeFromStep = 0;
+    let resumeSummary = '';
 
     try {
       if (ctx.room.metadata) {
@@ -72,6 +74,12 @@ export default defineAgent({
         }
         if (Array.isArray(meta.dislikedIngredients)) {
           dislikedIngredients = meta.dislikedIngredients;
+        }
+        if (typeof meta.resumeFromStep === 'number' && meta.resumeFromStep > 0) {
+          resumeFromStep = Math.floor(meta.resumeFromStep);
+        }
+        if (meta.resumeSummary) {
+          resumeSummary = String(meta.resumeSummary).trim();
         }
       }
     } catch {
@@ -127,11 +135,28 @@ export default defineAgent({
       tone,
       callName,
       dislikedIngredients,
+      resumeFromStep,
+      resumeSummary,
     });
 
-    // 서버 측 타이머 & 대기 중 엄마 잔소리 스케줄러 (중복 방지 + 방 종료 시 자동 정리)
+    // 서버 측 현재 단계 상태 추적 (임의 종료 방지 & 클라이언트 수동 버튼 동기화)
+    let currentStepIndex = Math.min(Math.max(0, resumeFromStep), Math.max(0, recipe.steps.length - 1));
+
+    // 클라이언트 수동 단계 이동 이벤트 수신 동기화
+    ctx.room.on('dataReceived', (payload: Uint8Array, _participant?: unknown, _kind?: unknown, topic?: string) => {
+      if (topic !== 'client-ui-event') return;
+      try {
+        const ev = JSON.parse(new TextDecoder().decode(payload));
+        if (ev.type === 'set_step' && typeof ev.stepIndex === 'number') {
+          currentStepIndex = Math.min(Math.max(0, Math.floor(ev.stepIndex)), Math.max(0, recipe.steps.length - 1));
+        }
+      } catch {
+        // ignore
+      }
+    });
+
+    // 서버 측 타이머 스케줄러 (중복 방지 + 방 종료 시 자동 정리)
     let activeTimerHandle: ReturnType<typeof setTimeout> | null = null;
-    let activeNagHandle: ReturnType<typeof setTimeout> | null = null;
     let activeSession: voice.AgentSession | null = null;
 
     const clearServerTimers = () => {
@@ -139,29 +164,30 @@ export default defineAgent({
         clearTimeout(activeTimerHandle);
         activeTimerHandle = null;
       }
-      if (activeNagHandle) {
-        clearTimeout(activeNagHandle);
-        activeNagHandle = null;
-      }
     };
 
     const momAgent = new voice.Agent({
       instructions,
       tools: {
         next_step: llm.tool({
-          description: '사용자가 현재 요리 단계를 끝냈다고 말할 때 다음 단계로 이동합니다.',
+          description:
+            '사용자가 현재 요리 단계를 분명히 끝냈다고 말했을 때만 다음 단계로 이동합니다. 질문이나 잡음에는 호출하지 마세요.',
           parameters: z.object({}),
           execute: async () => {
-            await publishUiEvent(ctx, { type: 'next_step' });
-            return '다음 단계로 이동했습니다.';
+            currentStepIndex = Math.min(currentStepIndex + 1, Math.max(0, recipe.steps.length - 1));
+            await publishUiEvent(ctx, { type: 'next_step', stepIndex: currentStepIndex });
+            const nextStep = recipe.steps[currentStepIndex];
+            return `${currentStepIndex + 1}단계(${nextStep?.title || ''})로 이동했습니다.`;
           },
         }),
         prev_step: llm.tool({
           description: '이전 요리 단계로 돌아갑니다.',
           parameters: z.object({}),
           execute: async () => {
-            await publishUiEvent(ctx, { type: 'prev_step' });
-            return '이전 단계로 돌아갔습니다.';
+            currentStepIndex = Math.max(currentStepIndex - 1, 0);
+            await publishUiEvent(ctx, { type: 'prev_step', stepIndex: currentStepIndex });
+            const prevStep = recipe.steps[currentStepIndex];
+            return `${currentStepIndex + 1}단계(${prevStep?.title || ''})로 돌아갔습니다.`;
           },
         }),
         set_timer: llm.tool({
@@ -169,36 +195,17 @@ export default defineAgent({
             '사용자가 타이머를 시작하거나 다시 맞춰달라고 명시적으로 요청했을 때만 호출합니다.',
           parameters: z.object({
             seconds: z.number().int().positive().describe('타이머 시간(초)'),
-            label: z.string().describe('타이머 이름 (예: 김치 볶기)'),
+            label: z.string().describe('타이머 이름 (예: 파스타 면 삶기)'),
           }),
           execute: async ({ seconds, label }) => {
             clearServerTimers();
             await publishUiEvent(ctx, { type: 'set_timer', seconds, label });
 
-            // 1) 타이머가 45초 이상이면 중간에 엄마의 정겨운 주방 잔소리 1회 투척
-            if (seconds >= 45) {
-              const nagDelayMs = Math.min(55_000, Math.max(20_000, Math.floor((seconds * 1000) / 2)));
-              const nagTopics = [
-                '기다리는 동안 도마랑 싱크대 물기 행주로 미리 쓱 닦아놓으라는 잔소리',
-                '꺼내놓은 양념통이나 간장 뚜껑 꼭 닫아놓으라는 잔소리',
-                '요즘 바쁘다고 배달 음식만 시켜 먹지 말고 이렇게 집밥 좀 챙겨 먹으라는 다정한 잔소리',
-                '불 너무 세지 않게 잘 보고 있는지, 딴짓하다 냄비 태우면 안 된다는 잔소리',
-                '주방에서 서서 기다릴 때 핸드폰만 보지 말고 기지개 한 번 쭉 펴라는 잔소리',
-              ];
-              const topic = nagTopics[Math.floor(Math.random() * nagTopics.length)];
-              activeNagHandle = setTimeout(() => {
-                activeNagHandle = null;
-                activeSession?.generateReply({
-                  instructions: `지금 "${label}" 타이머 기다리는 중이야. ${topic}를 한국 엄마 특유의 정겹고 귀여운 말투로 딱 1~2문장만 툭 건네줘!`,
-                });
-              }, nagDelayMs);
-            }
-
-            // 2) 타이머 종료 시점에 엄마가 직접 목소리로 알림
+            // 타이머 종료 시점에 엄마가 직접 목소리로 1회 알림
             activeTimerHandle = setTimeout(() => {
               activeTimerHandle = null;
               activeSession?.generateReply({
-                instructions: `"${label}" 타이머가 방금 다 끝났어! 반갑고 살짝 다급하게 "타이머 다 됐다! 얼른 불 상태 확인해 봐!"처럼 1~2문장으로 바로 알려줘.`,
+                instructions: `"${label}" 타이머가 방금 다 끝났어! 반갑게 "타이머 다 됐다! 지금 불이랑 상태 확인해 봐~"처럼 1~2문장으로 바로 알려줘.`,
               });
             }, seconds * 1000);
 
@@ -222,27 +229,57 @@ export default defineAgent({
             return '화면에 SOS 만회 가이드를 표시했습니다.';
           },
         }),
+        pause_cooking: llm.tool({
+          description:
+            '사용자가 요리를 잠시 멈추고 나중에(예: 1시간 뒤) 이어서 하겠다고 할 때 현재 진행 단계와 메모를 저장하고 통화를 잠시 종료합니다.',
+          parameters: z.object({
+            summary: z
+              .string()
+              .describe('지금까지 완료한 내용 한 줄 요약 (예: 1단계 파스타 면 삶기까지 완료)'),
+          }),
+          execute: async ({ summary }) => {
+            clearServerTimers();
+            await publishUiEvent(ctx, {
+              type: 'pause_cooking',
+              stepIndex: currentStepIndex,
+              summary: summary || `${currentStepIndex + 1}단계 진행 중 저장됨`,
+            });
+            setTimeout(() => {
+              ctx.room.disconnect().catch(() => {});
+            }, 4500);
+            return `현재 진행 상태(${currentStepIndex + 1}단계: ${summary})를 저장했습니다. 나중에 이어하기 버튼으로 바로 돌아올 수 있다고 따뜻하게 인사해 주세요.`;
+          },
+        }),
         finish_cooking: llm.tool({
           description:
-            '요리가 모두 끝나고 사용자가 마무리 인사를 했을 때 통화를 깔끔하게 종료합니다.',
+            '마지막 단계와 간 보기까지 모두 끝나고 사용자가 명확히 마무리 인사를 했을 때만 통화를 종료합니다.',
           parameters: z.object({
             dishTitle: z
               .string()
               .optional()
-              .describe('실제로 완성한 요리 이름 (특히 냉장고 털이 자유 요리 시 구체적인 메뉴명, 예: 스팸 두부짜글이)'),
+              .describe('실제로 완성한 요리 이름 (예: 마늘 듬뿍 알리오 올리오)'),
             closingMessage: z
               .string()
               .optional()
               .describe('화면에 남길 엄마의 짧은 응원 한마디'),
+            force: z
+              .boolean()
+              .optional()
+              .describe('마지막 단계 전이라도 사용자가 명시적으로 지금 종료하겠다고 확인한 경우에만 true'),
           }),
-          execute: async ({ dishTitle, closingMessage }) => {
+          execute: async ({ dishTitle, closingMessage, force }) => {
+            // 마지막 단계 전 임의 종료 방지 가드
+            if (currentStepIndex < recipe.steps.length - 1 && !force) {
+              return `아직 마지막 단계(${recipe.steps.length}단계)가 끝나지 않았습니다(현재 ${currentStepIndex + 1}단계). 통화를 끊지 말고, 다음 단계로 넘어갈지 아니면 정말 지금 그만할지 사용자에게 먼저 물어보세요.`;
+            }
+            clearServerTimers();
             await publishUiEvent(ctx, {
               type: 'finish_cooking',
               dishTitle: dishTitle || undefined,
               closingMessage:
                 closingMessage || '오늘 진짜 잘했어! 맛있게 먹고 다음에 또 같이 만들자~',
             });
-            // 엄마의 마지막 작별 인사와 따뜻한 여운이 끝난 뒤(8.5초 후) 자연스럽게 방 종료
+            // 엄마의 마지막 작별 인사가 끝난 뒤(8.5초 후) 자연스럽게 방 종료
             setTimeout(() => {
               ctx.room.disconnect().catch(() => {});
             }, 8500);
@@ -253,8 +290,8 @@ export default defineAgent({
     });
 
     // 초저지연 + 자연스러운 억양의 Gemini 3.8 Live
-    // - NO_INTERRUPTION: 아이폰 스피커 에코로 엄마가 자기 말을 스스로 자르는 현상(뚝 끊김) 100% 차단
-    // - START_SENSITIVITY_HIGH: 엄마 말이 끝난 뒤 사용자 목소리는 작은 소리도 바로 인식
+    // - NO_INTERRUPTION: 스피커 에코로 엄마가 자기 말을 스스로 자르는 현상 차단
+    // - START_SENSITIVITY_LOW + silenceDurationMs 950: 주방 소음(물 끓는 소리, 도마, 환풍기)으로 인한 반복 발화 대폭 억제
     const session = new voice.AgentSession({
       turnHandling: {
         turnDetection: 'realtime_llm',
@@ -264,15 +301,15 @@ export default defineAgent({
         model: 'gemini-3.8-live',
         voice: 'Kore',
         language: 'ko-KR',
-        temperature: 0.45,
+        temperature: 0.4,
         realtimeInputConfig: {
           activityHandling: ActivityHandling.NO_INTERRUPTION,
           automaticActivityDetection: {
             disabled: false,
-            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
             endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-            prefixPaddingMs: 200,
-            silenceDurationMs: 650,
+            prefixPaddingMs: 300,
+            silenceDurationMs: 950,
           },
         },
       }),
@@ -285,10 +322,17 @@ export default defineAgent({
       room: ctx.room,
     });
 
-    // 방 입장 즉시 엄마가 다정하게 첫 인사 & 1단계 안내
-    session.generateReply({
-      instructions: `지금 ${recipe.title} 요리를 시작하려고 해. 다정하게 인사하고 1단계(${recipe.steps[0].title})부터 짧고 쉽게 알려줘.`,
-    });
+    // 방 입장 즉시 첫 인사 (새 요리 vs 이어하기 분기)
+    const activeStep = recipe.steps[currentStepIndex] || recipe.steps[0];
+    if (resumeFromStep > 0) {
+      session.generateReply({
+        instructions: `사용자가 ${recipe.title} 요리를 잠깐 멈췄다가 다시 돌아왔어! 이전 진행(${resumeSummary || `${resumeFromStep}단계까지 완료`})을 반갑게 짚어주고, 바로 ${currentStepIndex + 1}단계(${activeStep.title})부터 짧고 쉽게 이어서 알려줘.`,
+      });
+    } else {
+      session.generateReply({
+        instructions: `지금 ${recipe.title} 요리를 ${servings || recipe.servings}인분으로 시작하려고 해. 다정하게 인사하고 1단계(${activeStep.title})부터 짧고 쉽게 알려줘.`,
+      });
+    }
 
     // 세션 종료 시 타이머 정리 & 완두콩 사용량 정산 로그
     ctx.addShutdownCallback(async () => {

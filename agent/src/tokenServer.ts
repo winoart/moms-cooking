@@ -169,6 +169,11 @@ const server = http.createServer(async (req, res) => {
       const dislikedIngredients: string[] = Array.isArray(body.dislikedIngredients)
         ? body.dislikedIngredients
         : [];
+      const resumeFromStep =
+        typeof body.resumeFromStep === 'number' && body.resumeFromStep > 0
+          ? Math.floor(body.resumeFromStep)
+          : 0;
+      const resumeSummary = body.resumeSummary ? String(body.resumeSummary).trim() : '';
 
       const balance = getBalance(userId);
       if (balance <= 0) {
@@ -190,6 +195,8 @@ const server = http.createServer(async (req, res) => {
         tone,
         callName,
         dislikedIngredients,
+        resumeFromStep,
+        resumeSummary,
       });
 
       const httpUrl = LIVEKIT_URL.replace(/^wss:\/\//, 'https://').replace(/^ws:\/\//, 'http://');

@@ -200,6 +200,41 @@
     }
     .err-box.show { display: block; }
 
+    /* 진행 중인 요리 이어하기 배너 */
+    .resume-banner {
+      background: linear-gradient(135deg, #FFF3EB 0%, #FFE4D4 100%);
+      border: 1.5px solid #E89B82; border-radius: 20px; padding: 15px 16px;
+      margin-bottom: 14px;
+    }
+    .resume-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .resume-badge { font-size: 12px; font-weight: 800; color: #C84B28; }
+    .resume-del { background: none; border: none; font-size: 12px; font-weight: 700; color: #8C7A6B; cursor: pointer; }
+    .resume-title { font-size: 16px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+    .resume-meta { font-size: 13px; color: var(--muted); margin-bottom: 10px; line-height: 1.4; }
+    .resume-cta {
+      width: 100%; border: none; border-radius: 12px; padding: 11px;
+      background: var(--primary); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+
+    /* 선택 재료 배지 & 인분 팁 */
+    .opt-badge {
+      display: inline-block; font-size: 11px; font-weight: 700; color: #6E5D4F;
+      background: var(--warm); padding: 2px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle;
+    }
+    .scaling-hint { font-size: 12px; color: #B94220; font-weight: 600; margin-top: 4px; }
+
+    /* 요리 화면 수동 컨트롤 바 */
+    .cook-controls {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px;
+    }
+    .ctrl-btn {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      border-radius: 14px; padding: 12px 10px; font-size: 14px; font-weight: 800; cursor: pointer;
+    }
+    .ctrl-btn.muted { background: #2B2118; color: #FFFBF5; border-color: #2B2118; }
+    .ctrl-btn.pause { background: #FFF3EB; color: #C84B28; border-color: #F0C4B4; }
+    .step-nav-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+
     /* 요리일기 & 마이 */
     .achieve-card {
       background: var(--herb-soft); border: 1px solid #C2E7CB; border-radius: 20px;
@@ -267,6 +302,8 @@
       <span class="search-icon">🔍</span>
       <input id="search-input" class="search-input" type="text" placeholder="5,000개 요리 검색! 예: 김치찌개, 파스타, 감바스" oninput="onSearchInput()" />
     </div>
+
+    <div id="resume-banner-wrap"></div>
 
     <div class="fridge-banner" onclick="startFreeFridge()">
       <div>
@@ -416,6 +453,15 @@
     <div class="step-box">
       <div id="step-title" class="step-title"></div>
       <div id="step-cue" class="step-cue"></div>
+      <div class="step-nav-row">
+        <button class="ctrl-btn" onclick="manualStep(-1)">◀ 이전 단계</button>
+        <button class="ctrl-btn" onclick="manualStep(1)">다음 단계 ▶</button>
+      </div>
+    </div>
+
+    <div class="cook-controls">
+      <button id="btn-mute" class="ctrl-btn" onclick="toggleMute()">🎙️ 마이크 끄기</button>
+      <button class="ctrl-btn pause" onclick="pauseAndSaveCooking()">⏸ 잠깐 쉬기 (저장)</button>
     </div>
   </section>
 
@@ -490,6 +536,74 @@
     let cookStartedAt = 0;
     let diarySubTab = 'made';
     let sharedAudioCtx = null;
+    let isMicMuted = false;
+
+    const PAUSED_STORAGE_KEY = 'mom_paused_session_v1';
+
+    function getPausedSession() {
+      try {
+        const raw = localStorage.getItem(PAUSED_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function savePausedSession(data) {
+      try {
+        localStorage.setItem(PAUSED_STORAGE_KEY, JSON.stringify(data));
+      } catch {}
+    }
+
+    function clearPausedSession() {
+      try {
+        localStorage.removeItem(PAUSED_STORAGE_KEY);
+      } catch {}
+    }
+
+    function renderResumeBanner() {
+      const wrap = document.getElementById('resume-banner-wrap');
+      if (!wrap) return;
+      const saved = getPausedSession();
+      if (!saved || !saved.recipe) {
+        wrap.innerHTML = '';
+        return;
+      }
+      const totalSteps = (saved.recipe.steps && saved.recipe.steps.length) || 1;
+      const stepNum = Math.min((saved.stepIndex || 0) + 1, totalSteps);
+      const stepTitle = (saved.recipe.steps && saved.recipe.steps[saved.stepIndex || 0]?.title) || '';
+      const timeAgoMin = Math.max(1, Math.round((Date.now() - (saved.savedAt || Date.now())) / 60000));
+      const timeLabel = timeAgoMin >= 60 ? `${Math.floor(timeAgoMin / 60)}시간 ${timeAgoMin % 60}분 전` : `${timeAgoMin}분 전`;
+      wrap.innerHTML = `
+        <div class="resume-banner">
+          <div class="resume-top">
+            <span class="resume-badge">⏸ 잠시 멈춘 요리 · ${timeLabel} 저장</span>
+            <button class="resume-del" onclick="deletePausedSession(event)">삭제 ✕</button>
+          </div>
+          <div class="resume-title">${saved.recipe.emoji || '🍲'} ${saved.recipe.title} (${saved.servings || 2}인분)</div>
+          <div class="resume-meta">${stepNum} / ${totalSteps}단계 (${stepTitle})<br/>📝 ${saved.summary || '이어서 바로 요리할 수 있어!'}</div>
+          <button class="resume-cta" onclick="resumeSavedCooking()">▶ 멈춘 곳부터 이어서 요리하기</button>
+        </div>
+      `;
+    }
+
+    function deletePausedSession(e) {
+      if (e) e.stopPropagation();
+      clearPausedSession();
+      renderResumeBanner();
+    }
+
+    function resumeSavedCooking() {
+      const saved = getPausedSession();
+      if (!saved || !saved.recipe) return;
+      selectedRecipe = recipes.find(r => r.id === saved.recipe.id) || saved.recipe;
+      selectedServings = saved.servings || 2;
+      missingSet = new Set(Array.isArray(saved.missingIngredients) ? saved.missingIngredients : []);
+      startCooking({
+        stepIndex: saved.stepIndex || 0,
+        summary: saved.summary || '',
+      });
+    }
 
     function unlockAudioContext() {
       try {
@@ -635,6 +749,7 @@
     }
 
     function renderHome() {
+      renderResumeBanner();
       const q = (document.getElementById('search-input').value || '').trim();
       const list = document.getElementById('recipe-list');
       const countHeader = `<div style="font-size:13px;font-weight:700;color:#8C7A6B;margin-bottom:10px;">총 ${catalogTotalMatched.toLocaleString()}개 요리 (전체 ${catalogTotalAll.toLocaleString()}개 학습 완료)</div>`;
@@ -755,12 +870,15 @@
         const isMissing = missingSet.has(item.name);
         const tip = item.substituteTip || '괜찮아! 생략하거나 다른 재료로 맞춰볼게.';
         const shopUrl = 'https://www.coupang.com/np/search?q=' + encodeURIComponent(item.name);
+        const optBadge = item.optional ? '<span class="opt-badge">선택 · 있으면 더 맛있어요</span>' : '';
+        const scalingHtml = item.scalingNote ? `<div class="scaling-hint">⚖️ ${item.scalingNote}</div>` : '';
         return `
           <div class="ing-item ${isMissing ? 'missing' : ''}">
             <div class="ing-row">
               <div>
-                <div class="ing-name">${item.name}</div>
+                <div class="ing-name">${item.name}${optBadge}</div>
                 <div class="ing-amt">${item.amountSpoken}${ratioNote}</div>
+                ${scalingHtml}
               </div>
               <button class="toggle-btn" onclick="toggleMissing('${item.name.replace(/'/g, "\\'")}')">
                 ${isMissing ? '없어요 ✓' : '있어요'}
@@ -901,16 +1019,82 @@
       box.classList.add('show');
     }
 
-    async function startCooking() {
+    async function toggleMute() {
+      if (!lkRoom) return;
+      isMicMuted = !isMicMuted;
+      try {
+        await lkRoom.localParticipant.setMicrophoneEnabled(!isMicMuted);
+      } catch {}
+      const btn = document.getElementById('btn-mute');
+      if (btn) {
+        btn.classList.toggle('muted', isMicMuted);
+        btn.textContent = isMicMuted ? '🔇 마이크 꺼짐 (다시 켜기)' : '🎙️ 마이크 끄기';
+      }
+      const pill = document.getElementById('status-pill');
+      if (pill && isMicMuted) {
+        pill.className = 'status-pill';
+        pill.textContent = '🔇 마이크 꺼짐 (주방 소음 차단 중)';
+      } else if (pill) {
+        pill.textContent = '📞 실시간 통화 연결됨';
+      }
+    }
+
+    async function manualStep(delta) {
+      if (!selectedRecipe) return;
+      const nextIdx = Math.min(Math.max(stepIndex + delta, 0), selectedRecipe.steps.length - 1);
+      if (nextIdx === stepIndex) return;
+      stepIndex = nextIdx;
+      document.getElementById('sos-card').classList.remove('show');
+      renderStep();
+      if (lkRoom && lkRoom.localParticipant) {
+        try {
+          const encoded = new TextEncoder().encode(JSON.stringify({ type: 'set_step', stepIndex }));
+          await lkRoom.localParticipant.publishData(encoded, { reliable: true, topic: 'client-ui-event' });
+        } catch {}
+      }
+    }
+
+    async function pauseAndSaveCooking(customSummary) {
+      if (!selectedRecipe) return;
+      const currentStep = selectedRecipe.steps[stepIndex];
+      const summary =
+        (typeof customSummary === 'string' && customSummary.trim()) ||
+        `${stepIndex + 1}단계(${currentStep ? currentStep.title : ''}) 진행 중 멈춤`;
+      savePausedSession({
+        recipe: selectedRecipe,
+        servings: selectedServings,
+        missingIngredients: Array.from(missingSet),
+        stepIndex,
+        summary,
+        savedAt: Date.now(),
+      });
+      await endCooking();
+    }
+
+    async function startCooking(resumeOptions = null) {
       if (!selectedRecipe) return;
       unlockAudioContext();
-      stepIndex = 0;
+      const resumeStep =
+        resumeOptions && typeof resumeOptions.stepIndex === 'number'
+          ? Math.min(Math.max(0, resumeOptions.stepIndex), Math.max(0, selectedRecipe.steps.length - 1))
+          : 0;
+      const resumeSummary = (resumeOptions && resumeOptions.summary) || '';
+      stepIndex = resumeStep;
+      isMicMuted = false;
+      const muteBtn = document.getElementById('btn-mute');
+      if (muteBtn) {
+        muteBtn.classList.remove('muted');
+        muteBtn.textContent = '🎙️ 마이크 끄기';
+      }
       timers = [];
       cookStartedAt = Date.now();
       showError('');
       document.getElementById('sos-card').classList.remove('show');
       document.getElementById('bubble-user').classList.remove('show');
-      document.getElementById('mom-text').textContent = '엄마 연결 중이야, 잠깐만 기다려줘~';
+      document.getElementById('mom-text').textContent =
+        resumeStep > 0
+          ? `아까 ${resumeStep + 1}단계부터 이어서 연결 중이야, 잠깐만 기다려줘~`
+          : '엄마 연결 중이야, 잠깐만 기다려줘~';
       document.getElementById('cook-title').textContent = `${selectedRecipe.emoji || '🍲'} ${selectedRecipe.title} (${selectedServings}인분)`;
       renderStep();
       renderTimers();
@@ -934,6 +1118,8 @@
             tone: userPrefs.tone || 'casual',
             callName: userPrefs.callName || '',
             dislikedIngredients: userPrefs.disliked || [],
+            resumeFromStep: resumeStep,
+            resumeSummary,
           })
         });
         const creds = await res.json();
@@ -943,7 +1129,7 @@
         const room = new LK.Room({
           adaptiveStream: true,
           dynacast: true,
-          audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }
         });
         lkRoom = room;
 
@@ -994,11 +1180,15 @@
             const ev = JSON.parse(new TextDecoder().decode(payload));
             if (ev.type === 'next_step') {
               document.getElementById('sos-card').classList.remove('show');
-              stepIndex = Math.min(stepIndex + 1, selectedRecipe.steps.length - 1);
+              stepIndex = typeof ev.stepIndex === 'number'
+                ? Math.min(ev.stepIndex, selectedRecipe.steps.length - 1)
+                : Math.min(stepIndex + 1, selectedRecipe.steps.length - 1);
               renderStep();
             } else if (ev.type === 'prev_step') {
               document.getElementById('sos-card').classList.remove('show');
-              stepIndex = Math.max(stepIndex - 1, 0);
+              stepIndex = typeof ev.stepIndex === 'number'
+                ? Math.max(ev.stepIndex, 0)
+                : Math.max(stepIndex - 1, 0);
               renderStep();
             } else if (ev.type === 'set_timer') {
               startOrResetTimer(Number(ev.seconds || 60), ev.label);
@@ -1006,6 +1196,15 @@
               document.getElementById('sos-title').textContent = '🛟 엄마의 SOS: ' + (ev.title || '');
               document.getElementById('sos-body').textContent = ev.recoveryGuide || '';
               document.getElementById('sos-card').classList.add('show');
+            } else if (ev.type === 'pause_cooking') {
+              if (typeof ev.stepIndex === 'number') {
+                stepIndex = Math.min(Math.max(0, ev.stepIndex), selectedRecipe.steps.length - 1);
+                renderStep();
+              }
+              document.getElementById('status-pill').textContent = '⏸ 진행 상황 저장 중... 잠시 후 종료돼요';
+              setTimeout(() => {
+                pauseAndSaveCooking(ev.summary);
+              }, 4000);
             } else if (ev.type === 'finish_cooking') {
               handleFinishCooking(ev.closingMessage, ev.dishTitle);
             }
@@ -1079,6 +1278,10 @@
         const isFreeFridge = Boolean(selectedRecipe && selectedRecipe.id === 'free-fridge');
         const finalTitle = (dishTitle && dishTitle.trim()) || (selectedRecipe ? selectedRecipe.title : '오늘의 요리');
         if (selectedRecipe) {
+          const paused = getPausedSession();
+          if (paused && paused.recipe && paused.recipe.id === selectedRecipe.id) {
+            clearPausedSession();
+          }
           diaryEntries.unshift({
             recipeId: selectedRecipe.id,
             title: finalTitle,
